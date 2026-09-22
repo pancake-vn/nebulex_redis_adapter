@@ -285,6 +285,19 @@ iex> [
 (optional). And the `name` is in case you are using a dynamic cache and
 you have to pass the cache name explicitly.
 
+Riêng `EVAL` qua `command/2` hoặc `pipeline/2` trong mode `:redis_cluster`,
+routing lấy key đầu tiên từ phần `KEYS` của lệnh, không cần option `key`.
+`numkeys` nhận số nguyên không âm hoặc chuỗi tương ứng; script nhiều key được giữ
+nguyên và Redis yêu cầu các key cùng hash-slot (có thể dùng hash tag `{...}`).
+Với `numkeys = 0`, adapter dùng chuỗi rỗng làm routing key, không gửi thêm key vào script.
+
+```elixir
+iex> MyCache.command(["EVAL", "return {KEYS[1], ARGV[1]}", 1, "{job}:waiter", "token"])
+{:ok, ["{job}:waiter", "token"]}
+iex> MyCache.command(["EVAL", "return 1", "0"])
+{:ok, 1}
+```
+
 ## Testing
 
 To run the **NebulexRedisAdapter** tests you will have to have Redis running

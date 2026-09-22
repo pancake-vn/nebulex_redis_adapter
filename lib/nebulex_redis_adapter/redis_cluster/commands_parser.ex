@@ -189,6 +189,23 @@ defmodule NebulexRedisAdapter.RedisCluster.CommandParser do
     end
   end)
 
+  def command_spec([operation, _script, numkeys | args] = command, opts)
+      when operation in ["EVAL", "eval"] do
+    numkeys = eval_numkeys!(numkeys)
+
+    if numkeys > length(args) do
+      raise ArgumentError, "EVAL numkeys exceeds the number of remaining arguments"
+    end
+
+    # Giữ nguyên script nhiều key; Redis kiểm tra chúng cùng hash-slot. Không key thì route bằng "".
+    key = if numkeys == 0, do: "", else: hd(args)
+    %CommandSpec{index: Keyword.get(opts, :index, 0), command: command, key: key}
+  end
+
+  def command_spec([operation | _], _) when operation in ["EVAL", "eval"] do
+    raise ArgumentError, "EVAL requires a script and numkeys"
+  end
+
   def command_spec(command, _) do
     raise ArgumentError, "Command not supported #{inspect(command)}. Please add it to the repo git@github.com:pancake-vn/nebulex_redis_adapter.git module NebulexRedisAdapter.RedisCluster.CommandParser"
   end
@@ -200,4 +217,13 @@ defmodule NebulexRedisAdapter.RedisCluster.CommandParser do
       |> Enum.map(fn {command, index} ->
         command_spec(command, index: index, source: :pipeline)
       end)
+
+  defp eval_numkeys!(value) do
+    parsed = if is_binary(value), do: Integer.parse(value), else: {value, ""}
+
+    case parsed do
+      {numkeys, ""} when is_integer(numkeys) and numkeys >= 0 -> numkeys
+      _ -> raise ArgumentError, "EVAL numkeys must be a non-negative integer"
+    end
+  end
 end
